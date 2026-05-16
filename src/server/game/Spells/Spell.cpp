@@ -2075,7 +2075,19 @@ void Spell::SearchTargets(SEARCHER& searcher, uint32 containerMask, Unit* refere
     if (!containerMask)
         return;
 
-    Cell::VisitObjects(pos->GetPositionX(), pos->GetPositionY(), referer->GetMap(), searcher, radius);
+    Map const* map = referer->GetMap();
+    float cellRadius = radius;
+
+    // Pad the cell-visit radius on instanced maps to ensure large-reach targets (e.g., raid bosses)
+    // whose geometric center sits in an adjacent grid cell are still returned by the spatial scanner.
+    // The underlying searcher retains the original unmodified 'radius' for exact per-target checks
+    // (incorporating combat reach/bounding radius), preserving strict Blizzlike spell ranges.
+    if (map && map->Instanceable())
+    {
+        cellRadius += 15.0f; // Padding to cross cell boundaries for massive creatures
+    }
+
+    Cell::VisitObjects(pos->GetPositionX(), pos->GetPositionY(), referer->GetMap(), searcher, cellRadius);
 }
 
 WorldObject* Spell::SearchNearbyTarget(float range, SpellTargetObjectTypes objectType, SpellTargetCheckTypes selectionType, ConditionList* condList)
